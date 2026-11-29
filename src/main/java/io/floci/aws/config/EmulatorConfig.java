@@ -2715,6 +2715,15 @@ public interface EmulatorConfig {
          */
         @WithDefault("true")
         boolean enforceTokenValidityLimits();
+
+        /**
+         * The origin a user pool's issuer names, in place of Floci's base URL, such as
+         * {@code https://cognito-idp.{region}.amazonaws.com}; {@code {region}} becomes the pool's
+         * Region. Tokens, discovery and CloudFormation's {@code ProviderURL} then name the issuer AWS
+         * would, so a verifier that pins the AWS issuer accepts them. The JWKS and other endpoints
+         * stay on Floci's base URL. Env: {@code FLOCI_SERVICES_COGNITO_ISSUER_BASE_URL}
+         */
+        Optional<String> issuerBaseUrl();
     }
 
     interface StepFunctionsServiceConfig {

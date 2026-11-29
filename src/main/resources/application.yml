@@ -779,6 +779,7 @@ floci:
       enabled: true
       google-issuer: https://accounts.google.com
       enforce-token-validity-limits: true
+      # issuer-base-url: https://cognito-idp.{region}.amazonaws.com  # FLOCI_SERVICES_COGNITO_ISSUER_BASE_URL - the issuer origin tokens name; unset is the base URL
     stepfunctions:
       enabled: true
       allow-plaintext-http: false

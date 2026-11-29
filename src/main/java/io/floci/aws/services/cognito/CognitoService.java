@@ -208,6 +208,7 @@ public class CognitoService implements ResourceProvider, StoredResourceArns {
     private final CustomSenderCodeEncryptor customSenderCodeEncryptor;
     private final TlsCertificateManager certificateManager;
     private final boolean enforceTokenValidityLimits;
+    private String issuerBaseUrl;
     private final Object[] userLocks = newUserLockStripes();
     private final Object[] poolLocks = newUserLockStripes();
     // Reserve names per account through registration callbacks, without blocking their admin requests.
@@ -276,6 +277,16 @@ public class CognitoService implements ResourceProvider, StoredResourceArns {
                 emulatorConfig.services().cognito().enforceTokenValidityLimits(),
                 new CustomSenderCodeEncryptor(kmsService)
         );
+        setIssuerBaseUrl(emulatorConfig.services().cognito().issuerBaseUrl().orElse(null));
+    }
+
+    /**
+     * Sets the origin pool issuers name in place of the base URL; see
+     * {@link EmulatorConfig.CognitoServiceConfig#issuerBaseUrl()}. Blank or null restores the base URL.
+     */
+    void setIssuerBaseUrl(String issuerBaseUrl) {
+        this.issuerBaseUrl = issuerBaseUrl == null || issuerBaseUrl.isBlank()
+                ? null : trimTrailingSlash(issuerBaseUrl.strip());
     }
 
     CognitoService(StorageBackend<String, UserPool> poolStore,
@@ -4860,7 +4871,16 @@ public class CognitoService implements ResourceProvider, StoredResourceArns {
     }
 
     public String getIssuer(String poolId) {
-        return baseUrl + "/" + poolId;
+        if (issuerBaseUrl == null) {
+            return baseUrl + "/" + poolId;
+        }
+        return issuerBaseUrl.replace("{region}", poolRegion(poolId)) + "/" + poolId;
+    }
+
+    /** The Region a pool id names before its underscore, as AWS spells it, else the default Region. */
+    private String poolRegion(String poolId) {
+        int separator = poolId.indexOf('_');
+        return separator > 0 ? poolId.substring(0, separator) : regionResolver.getDefaultRegion();
     }
 
     private String resolveUserPoolId(String region, Map<String, String> tags) {
@@ -4872,7 +4892,7 @@ public class CognitoService implements ResourceProvider, StoredResourceArns {
     }
 
     public String getJwksUri(String poolId) {
-        return getIssuer(poolId) + "/.well-known/jwks.json";
+        return baseUrl + "/" + poolId + "/.well-known/jwks.json";
     }
 
     /**
@@ -6363,8 +6383,8 @@ public class CognitoService implements ResourceProvider, StoredResourceArns {
             throw new IllegalArgumentException("unsupported JWT algorithm");
         }
         String issuer = textClaim(claims, "iss");
-        String poolId = issuer != null && issuer.startsWith(baseUrl + "/")
-                ? issuer.substring((baseUrl + "/").length()) : null;
+        String poolId = issuer == null || issuer.lastIndexOf('/') < 0
+                ? null : issuer.substring(issuer.lastIndexOf('/') + 1);
         UserPool pool = poolId == null ? null : poolStore.get(poolId).orElse(null);
         if (pool == null || !getIssuer(poolId).equals(issuer)
                 || !getSigningKeyId(pool).equals(textClaim(header, "kid"))) {
