@@ -1,0 +1,28 @@
+name: Publish Floci Images
+
+# Publishes this fork's images to ghcr.io/mycontinuum-com/floci for the Serenity and anima-service
+# local stacks, which pin the digest-qualified reference this run reports. It calls this
+# repository's own copy of the reusable workflow, so a publication builds only code reviewed here.
+
+on:
+  workflow_dispatch:
+    inputs:
+      source-ref:
+        description: Floci branch, tag, or commit to publish
+        required: true
+        type: string
+        default: main
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  publish:
+    uses: ./.github/workflows/build-images.yml
+    with:
+      source-ref: ${{ inputs.source-ref }}
+      image: ghcr.io/${{ github.repository_owner }}/floci
+      # The shared local stacks run the native image: it idles in tens of MiB where the JVM image
+      # needs hundreds, and every worktree on a laptop shares one instance.
+      publish-native: true
